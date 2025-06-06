@@ -59,7 +59,7 @@ class MainWindow(QWidget):
             "G Mode" : "0xab",
             "Manual" : "0x0",
         }
-            
+
         self.acpi_call_dict = {
             "get_laptop_model" : ["0x1a", "0x02", "0x02"],
             "get_power_mode" : ["0x14", "0x0b", "0x00"],
@@ -75,7 +75,7 @@ class MainWindow(QWidget):
             "get_fan2_rpm" : ["0x14", "0x05", "0x33"],
             "get_gpu_temp" : ["0x14", "0x04", "0x06"]
         }
-        
+
         print("Attempting to create elevated bash subprocess.")
         # Create a shell subprocess (root needed for power related functions)
         self.shell = pexpect.spawn('bash', encoding='utf-8', logfile=self.logfile, env=None, args=["--noprofile", "--norc"])
@@ -100,14 +100,14 @@ class MainWindow(QWidget):
         else:
             choice = QMessageBox.question(self,"Unrecognized laptop","Laptop model is NOT supported. Try ACPI methods for G15 5525 anyway? You might damage your hardware. Please do not do this if you don't know what you are doing!",QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
             self.is_dell_g_series = (choice == QMessageBox.StandardButton.Yes) #User override
-    
+
     def _check_laptop_model(self):
         """Check for supported laptop model"""
 
         # Detect Intel models
         self.acpi_cmd = "echo \"\\_SB.AMWW.WMAX 0 {} {{{}, {}, {}, 0x00}}\" | tee /proc/acpi/call; cat /proc/acpi/call"
         laptop_model=self.acpi_call("get_laptop_model")
-        
+
         # Check if G15 5530
         if (laptop_model == "0x0"):
             # TODO - VERIFY-ME - Is "0x0" really the expected response, or should we use a different ACPI call for this model?
@@ -122,7 +122,7 @@ class MainWindow(QWidget):
         if (laptop_model == "0x12c0"):
             print("Detected dell g15 5520. Laptop model: 0x{}".format(laptop_model))
             self.is_dell_g_series = True
-            self.is_keyboard_supported = True
+            self.is_keyboard_supported = False
             self.model = "G15 5520"
             g15_5520_patch(self)
             return
@@ -144,7 +144,7 @@ class MainWindow(QWidget):
             self.is_keyboard_supported = False
             self.model = "G16 7630"
             g16_7630_patch(self)
-            return 
+            return
 
         # Detect AMD models
         self.acpi_cmd = "echo \"\\_SB.AMW3.WMAX 0 {} {{{}, {}, {}, 0x00}}\" | tee /proc/acpi/call; cat /proc/acpi/call"
@@ -166,7 +166,7 @@ class MainWindow(QWidget):
             self.model = "G15 5515"
             g15_5515_patch(self)
 
-        
+
     def _create_first_exclusive_group(self):
         groupBox = QGroupBox("Keyboard Led")
         vbox = QVBoxLayout()
@@ -258,17 +258,17 @@ class MainWindow(QWidget):
     def _create_second_exclusive_group(self):
         groupBox = QGroupBox("Power and Fans")
         vbox = QVBoxLayout()
-        
+
         widget = QWidget()
         hbox = QHBoxLayout(widget)
-        
+
         #Power mode choice and Apply button
         self.combobox_mode_power = QComboBox()
         self.combobox_mode_power.addItems(self.power_modes_dict.keys())
         self.combobox_mode_power.setCurrentText(self.settings.value("Power", "USTT_Balanced"))
         self.info_label = QLabel("")
         self.info_label.setWordWrap(True)
-        
+
         #Fan 1 RPM
         self.fan1_label = QLabel("CPU Fan Boost")
         widget_fan1 = QWidget()
@@ -306,12 +306,12 @@ class MainWindow(QWidget):
         vbox.addWidget(self.fan2_label)
         vbox.addWidget(widget_fan2)
         vbox.addWidget(self.info_label)
-        
+
         # Add button callbacks
         self.combobox_mode_power.currentTextChanged.connect(self.combobox_power)
         self.fan1_boost.sliderReleased.connect(self.slider_fan1)
         self.fan2_boost.sliderReleased.connect(self.slider_fan2)
-        
+
         #Return
         groupBox.setLayout(vbox)
         return groupBox
@@ -328,7 +328,7 @@ class MainWindow(QWidget):
             elif self.settings.value("Action", "Static Color") == "Morph":
                 self.apply_morph()
             elif self.settings.value("Action", "Static Color") == "Color and Morph":
-                self.apply_color_and_morph()    
+                self.apply_color_and_morph()
             else:   #Off
                 self.remove_animation()
         except Exception as err:
@@ -342,7 +342,7 @@ class MainWindow(QWidget):
         self.settings.setValue("Power", self.combobox_mode_power.currentText())
         choice = self.settings.value("Power", "USTT_Balanced")
         message = ""
-        
+
         # Set power mode
         mode = self.power_modes_dict[choice]
         self.acpi_call("set_power_mode",mode)
@@ -357,7 +357,7 @@ class MainWindow(QWidget):
         if (choice == "G Mode") != (result == "0x1"):  #Toggle G Mode if needed.
             #Toggle G mode
             result_toggle = self.acpi_call("toggle_G_mode")
-            if (("0x1" if choice == "G Mode" else "0x0") != result_toggle): 
+            if (("0x1" if choice == "G Mode" else "0x0") != result_toggle):
                 message = message + "Expected to read G Mode = {} but read {}!\n".format(choice == "G Mode",result_toggle)
 
         self.info_label.setText(message)
@@ -368,6 +368,7 @@ class MainWindow(QWidget):
         #Get current fan boost
         fan1_last_boost = self.acpi_call("get_fan1_boost")
         #Set new fan boost
+        print(fan1_last_boost)
         new_val = self.fan1_boost.value()
         self.acpi_call("set_fan1_boost","0x{:2X}".format(new_val))
         #Get current fan boost
@@ -397,7 +398,7 @@ class MainWindow(QWidget):
             self.fan1_current.setText("{} RPM, {} °C".format(int(fan1_rpm,0),int(cpu_temp,0)))
             self.fan2_current.setText("{} RPM, {} °C".format(int(fan2_rpm,0),int(gpu_temp,0)))
     # Helper Functions
-    
+
     #Execute given command in elevated shell
     def acpi_call(self, cmd, arg1="0x00", arg2="0x00"):
         args = self.acpi_call_dict[cmd]
